@@ -47,7 +47,7 @@ public class FilterContactTypeViewModel extends BaseBottomSheetViewModel {
 
     @Override
     public void onResetClick() {
-        selectedFilterContactTypes = new HashSet<>(defaultFilterContactTypes);
+        selectedFilterContactTypes = new HashSet<>();
         updateFilterContactTypes();
         updateUiState();
     }
