@@ -7,10 +7,10 @@ import android.text.TextWatcher;
 import android.view.Menu;
 import android.view.MenuItem;
 import android.view.View;
-import android.widget.Toast;
 
 import com.google.android.material.badge.BadgeDrawable;
 import com.google.android.material.badge.BadgeUtils;
+import com.google.android.material.badge.ExperimentalBadgeUtils;
 
 import java.util.HashMap;
 import java.util.List;
@@ -27,16 +27,17 @@ import ru.yandex.practicum.contacts.presentation.sort.SortDialogFragment;
 import ru.yandex.practicum.contacts.presentation.sort.model.SortType;
 import ru.yandex.practicum.contacts.ui.widget.DividerItemDecoration;
 import ru.yandex.practicum.contacts.utils.android.Debouncer;
+import ru.yandex.practicum.contacts.utils.android.OnDebounceListener;
 import ru.yandex.practicum.contacts.utils.widget.EditTextUtils;
 
 import androidx.annotation.IdRes;
-import androidx.annotation.StringRes;
+import androidx.annotation.OptIn;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
 import androidx.lifecycle.ViewModelProvider;
 
 @SuppressLint("UnsafeExperimentalUsageError")
-public class MainActivity extends AppCompatActivity {
+public class MainActivity extends AppCompatActivity implements OnDebounceListener {
 
     public static final String SORT_TAG = "SORT_TAG";
     public static final String FILTER_TAG = "FILTER_TAG";
@@ -71,7 +72,12 @@ public class MainActivity extends AppCompatActivity {
         bindSearch();
         EditTextUtils.addTextListener(binding.searchLayout.searchText, query -> viewModel.updateSearchText(query.toString()));
 
-        binding.searchLayout.resetButton.setOnClickListener(view -> clearSearch());
+        binding.searchLayout.resetButton.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                clearSearch();
+            }
+        });
 
         getSupportFragmentManager().setFragmentResultListener(SortDialogFragment.REQUEST_KEY, this, (requestKey, result) -> {
             final SortType newSortType = SortDialogFragment.from(result);
@@ -85,7 +91,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     public void bindSearch() {
-        final Debouncer debouncer = new Debouncer(viewModel);
+        final Debouncer debouncer = new Debouncer(this);
         binding.searchLayout.searchText.addTextChangedListener(new TextWatcher() {
             @Override
             public void beforeTextChanged(CharSequence s, int start, int count, int after) {
@@ -138,12 +144,13 @@ public class MainActivity extends AppCompatActivity {
 
     @Override
     public void onBackPressed() {
+        super.onBackPressed();
         viewModel.onBackPressed();
     }
 
     private void updateContacts(List<ContactUi> contacts) {
         adapter.setItems(contacts, () -> binding.recycler.scrollToPosition(0));
-        if (contacts.size() > 0) {
+        if (!contacts.isEmpty()) {
             binding.recycler.setVisibility(View.VISIBLE);
             binding.nothingFound.setVisibility(View.GONE);
         } else {
@@ -164,7 +171,7 @@ public class MainActivity extends AppCompatActivity {
             showSortDialog(uiState.actions.showSortTypeDialog.data);
         }
         final Set<ContactType> filterContactTypes = uiState.actions.showFilterContactTypeDialog.data;
-        if (filterContactTypes != null && filterContactTypes.size() > 0) {
+        if (filterContactTypes != null && !filterContactTypes.isEmpty()) {
             showFilterContactTypeDialog(filterContactTypes);
         }
         updateBadges(uiState);
@@ -196,6 +203,7 @@ public class MainActivity extends AppCompatActivity {
         badges.put(R.id.menu_search, createBadge());
     }
 
+    @OptIn(markerClass = ExperimentalBadgeUtils.class)
     private void attachBadges() {
         for (Map.Entry<Integer, BadgeDrawable> entry : badges.entrySet()) {
             BadgeUtils.attachBadgeDrawable(entry.getValue(), binding.toolbar, entry.getKey());
@@ -211,6 +219,11 @@ public class MainActivity extends AppCompatActivity {
 
     private void clearSearch() {
         binding.searchLayout.searchText.setText("");
+        viewModel.search();
+    }
+
+    @Override
+    public void onDebounce() {
         viewModel.search();
     }
 }
